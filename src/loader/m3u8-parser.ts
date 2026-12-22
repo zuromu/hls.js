@@ -340,7 +340,6 @@ export default class M3U8Parser {
     let levelkeys: LevelKeys | undefined;
     let firstPdtIndex = -1;
     let createNextFrag = false;
-    let nextByteRange: string | null = null;
     let serverControlAttrs: AttrList | undefined;
 
     LEVEL_PLAYLIST_REGEX_FAST.lastIndex = 0;
@@ -372,10 +371,6 @@ export default class M3U8Parser {
           if (currentInitSegment.rawProgramDateTime) {
             frag.rawProgramDateTime = currentInitSegment.rawProgramDateTime;
             currentInitSegment.rawProgramDateTime = null;
-          }
-          if (nextByteRange) {
-            frag.setByteRange(nextByteRange);
-            nextByteRange = null;
           }
         }
       }
@@ -656,17 +651,11 @@ export default class M3U8Parser {
               }
             } else {
               // Initial segment tag is before segment duration tag
-              // Handle case where EXT-X-MAP is declared after EXT-X-BYTERANGE
-              const end = frag.byteRangeEndOffset;
-              if (end) {
-                const start = frag.byteRangeStartOffset as number;
-                nextByteRange = `${end - start}@${start}`;
-              } else {
-                nextByteRange = null;
-              }
-              setInitSegment(frag, mapAttrs, id, levelkeys);
-              currentInitSegment = frag;
-              createNextFrag = true;
+              // Keep media segment attributes on frag; create a separate init segment.
+              const init = new Fragment(type, base);
+              setInitSegment(init, mapAttrs, id, levelkeys);
+              currentInitSegment = init;
+              frag.initSegment = currentInitSegment;
             }
             currentInitSegment.cc = discontinuityCounter;
             break;

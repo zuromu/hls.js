@@ -993,6 +993,70 @@ lo007.m4v
     expect(result.fragments[2].byteRange).to.deep.equal([64000, 104000]);
   });
 
+  it('applies #EXT-X-BYTERANGE before #EXT-X-MAP to the media segment, not the init segment', function () {
+    const level = `#EXTM3U
+#EXT-X-VERSION:6
+#EXT-X-TARGETDURATION:4
+#EXT-X-BYTERANGE:10000@24000
+#EXT-X-MAP:URI="init.mp4"
+#EXTINF:4.000,
+main.mp4
+#EXT-X-ENDLIST`;
+
+    const result = M3U8Parser.parseLevelPlaylist(
+      level,
+      'https://media.example/live/index.m3u8',
+      0,
+      PlaylistLevelType.MAIN,
+      0,
+      null,
+    );
+    expect(result.playlistParsingError).to.be.null;
+    expect(result.fragments.length).to.equal(1);
+    expect(result.fragments[0].initSegment?.url).to.equal(
+      'https://media.example/live/init.mp4',
+    );
+    expect(result.fragments[0].initSegment?.byteRangeStartOffset).to.be
+      .undefined;
+    expect(result.fragments[0].initSegment?.byteRangeEndOffset).to.be.undefined;
+    expect(result.fragments[0].byteRangeStartOffset).to.equal(24000);
+    expect(result.fragments[0].byteRangeEndOffset).to.equal(34000);
+  });
+
+  it('applies #EXT-X-GAP before #EXT-X-MAP to the media segment, not the init segment', function () {
+    const level = `#EXTM3U
+#EXT-X-VERSION:6
+#EXT-X-TARGETDURATION:4
+#EXT-X-MAP:URI="init-1.mp4"
+#EXTINF:4,
+seg0.mp4
+#EXT-X-DISCONTINUITY
+#EXT-X-GAP
+#EXT-X-MAP:URI="init-2.mp4"
+#EXTINF:4,
+seg1.mp4
+#EXTINF:4,
+seg2.mp4
+#EXT-X-ENDLIST`;
+
+    const result = M3U8Parser.parseLevelPlaylist(
+      level,
+      'https://media.example/live/index.m3u8',
+      0,
+      PlaylistLevelType.MAIN,
+      0,
+      null,
+    );
+    expect(result.playlistParsingError).to.be.null;
+    expect(result.fragments.length).to.equal(3);
+    expect(result.fragments[1].gap).to.equal(true);
+    expect(result.fragments[1].initSegment?.url).to.equal(
+      'https://media.example/live/init-2.mp4',
+    );
+    expect(result.fragments[1].initSegment?.gap).to.not.equal(true);
+    expect(result.fragments[2].gap).to.not.equal(true);
+  });
+
   it('parse level with #EXT-X-BYTERANGE without offset', function () {
     const level = `#EXTM3U
 #EXT-X-VERSION:4
